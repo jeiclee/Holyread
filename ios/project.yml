@@ -22,9 +22,10 @@ targets:
     info:
       path: Sources/Info.plist
       properties:
-        CFBundleDisplayName: 知流
+        CFBundleDisplayName: 我去读
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
+        HolyreadAPIBaseURL: "$(HOLYREAD_API_BASE_URL)"
         UILaunchScreen: {}
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

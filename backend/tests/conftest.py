@@ -8,13 +8,23 @@ from alembic.config import Config
 from sqlalchemy.engine import make_url
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.database import make_engine
+from app.database import Base, make_engine
+
+
+@pytest.fixture(autouse=True)
+def disable_background_fetches(monkeypatch):
+    monkeypatch.setattr("app.main.run_article_loop", lambda *_args: None)
 
 
 @pytest.fixture
 def sample():
     fixtures = Path(__file__).with_name("fixtures")
     return lambda name: (fixtures / f"{name}.xml").read_bytes()
+
+
+@pytest.fixture
+def article_html():
+    return (Path(__file__).with_name("fixtures") / "article.html").read_bytes()
 
 
 @pytest.fixture
@@ -43,11 +53,21 @@ def empty_database(monkeypatch, tmp_path):
 
 @pytest.fixture
 def migrate(empty_database):
+    if os.environ.get("HOLYREAD_TEST_CREATE_ALL") == "1":
+        return lambda _revision: pytest.skip("This run uses model DDL only.")
     config = Config(Path(__file__).parents[1] / "alembic.ini")
     return lambda revision: command.upgrade(config, revision)
 
 
 @pytest.fixture
 def database(empty_database, migrate):
-    migrate("head")
+    if os.environ.get("HOLYREAD_TEST_CREATE_ALL") == "1":
+        assert make_url(empty_database).get_backend_name() == "sqlite"
+        engine = make_engine(empty_database)
+        try:
+            Base.metadata.create_all(engine)
+        finally:
+            engine.dispose()
+    else:
+        migrate("head")
     return empty_database

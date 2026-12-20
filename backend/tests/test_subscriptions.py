@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import MetaData, Table
 from sqlalchemy.exc import IntegrityError
 
-from app.database import Article, ArticleTranslation, Feed, make_engine
+from app.database import make_engine
 from app.fetch import FetchedFeed
 from app.main import create_app
 
@@ -18,8 +18,10 @@ DATE = "2026-11-20T09:00:00Z"
 def test_migration_preserves_existing_library(empty_database, migrate):
     migrate("0002")
     engine = make_engine(empty_database)
+    metadata = MetaData()
     feeds, articles, translations = (
-        model.__table__ for model in (Feed, Article, ArticleTranslation)
+        Table(name, metadata, autoload_with=engine)
+        for name in ("feeds", "articles", "article_translations")
     )
     with engine.begin() as connection:
         connection.execute(
@@ -124,6 +126,8 @@ def test_subscription_lifecycle_preserves_articles_and_translation(database, sam
         assert client.post(f"{API}/feeds", json=url_payload).json() == feed
         assert client.put(subscription).json() == feed
         assert client.get(f"{API}/feeds").json() == [feed]
+        assert not articles("all")
+        refreshed = client.post(f"{API}/feeds/{feed_id}/refresh").json()
 
         first, second = articles("all")
         detail = f"{API}/articles/{first['id']}"
@@ -149,7 +153,7 @@ def test_subscription_lifecycle_preserves_articles_and_translation(database, sam
         assert client.get(detail).json()["translation"]["translated_content"] == "中文译文"
         assert client.post(f"{detail}/translate").json() == {**before, "cached": True}
 
-        refreshed = client.post(f"{API}/feeds/{feed_id}/refresh").json()
+        assert client.post(f"{API}/feeds/{feed_id}/refresh").status_code == 404
         assert client.get(f"{API}/feeds").json() == []
         assert client.post(f"{API}/feeds", json=url_payload).json() == refreshed
         assert articles("all") == [saved, second]
@@ -177,4 +181,4 @@ def test_concurrent_manual_add_keeps_one_subscription(database, sample):
         assert first.status_code == second.status_code == 200
         assert first.json()["id"] == second.json()["id"]
         assert len(client.get(f"{API}/feeds").json()) == 1
-        assert len(client.get(f"{API}/articles").json()["items"]) == 2
+        assert client.get(f"{API}/articles").json()["items"] == []

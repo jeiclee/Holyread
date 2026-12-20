@@ -3,7 +3,7 @@ import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import ForeignKey, Index, String, Text, create_engine, event
+from sqlalchemy import JSON, ForeignKey, Index, String, Text, create_engine, event, false, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -23,6 +23,14 @@ class Feed(Base):
     fetched_at: Mapped[str] = mapped_column(String(20))
     etag: Mapped[str | None] = mapped_column(Text)
     last_modified: Mapped[str | None] = mapped_column(Text)
+    is_catalog_visible: Mapped[bool] = mapped_column(server_default=false())
+    catalog_name: Mapped[str | None] = mapped_column(String(300))
+    catalog_description: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str | None] = mapped_column(String(100))
+    keywords: Mapped[str | None] = mapped_column(Text)
+    country: Mapped[str | None] = mapped_column(String(100))
+    language: Mapped[str | None] = mapped_column(String(40))
+    icon_url: Mapped[str | None] = mapped_column(String(2048))
 
 
 class Subscription(Base):
@@ -48,8 +56,13 @@ class Article(Base):
     title: Mapped[str] = mapped_column(String(500))
     author: Mapped[str | None] = mapped_column(String(300))
     summary: Mapped[str] = mapped_column(String(700))
-    body: Mapped[str] = mapped_column(Text, deferred=True)
+    body: Mapped[str] = mapped_column(Text, deferred=True, deferred_group="article_body")
     body_is_summary: Mapped[bool]
+    body_image_urls: Mapped[list[str] | None] = mapped_column(
+        JSON(none_as_null=True), deferred=True, deferred_group="article_body"
+    )
+    web_fetch_attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    web_fetch_after: Mapped[str | None] = mapped_column(String(20))
     published_at: Mapped[str | None] = mapped_column(String(20))
     sort_at: Mapped[str] = mapped_column(String(20))
     is_read: Mapped[bool] = mapped_column(default=False)
@@ -72,6 +85,51 @@ class ArticleTranslation(Base):
     translated_at: Mapped[str | None] = mapped_column(String(20))
     request_token: Mapped[str | None] = mapped_column(String(32))
     lease_until: Mapped[int | None]
+
+
+class FeedRefreshBatch(Base):
+    __tablename__ = "feed_refresh_batches"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    canonical_id: Mapped[str | None] = mapped_column(
+        ForeignKey("feed_refresh_batches.id", ondelete="CASCADE")
+    )
+    active_slot: Mapped[int | None] = mapped_column(unique=True)
+    status: Mapped[str] = mapped_column(String(16))
+
+
+class FeedRefreshSource(Base):
+    __tablename__ = "feed_refresh_sources"
+    __table_args__ = (Index("ix_feed_refresh_sources_feed_status", "feed_id", "status"),)
+
+    batch_id: Mapped[str] = mapped_column(
+        ForeignKey("feed_refresh_batches.id", ondelete="CASCADE"), primary_key=True
+    )
+    feed_id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(20))
+    new_articles: Mapped[int] = mapped_column(default=0)
+    message: Mapped[str | None] = mapped_column(String(300))
+
+
+class ArticleFullTextJob(Base):
+    __tablename__ = "article_full_text_jobs"
+    __table_args__ = (Index("ix_article_full_text_jobs_status", "status", "article_id"),)
+
+    article_id: Mapped[int] = mapped_column(
+        ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True
+    )
+    refresh_id: Mapped[str | None] = mapped_column(ForeignKey("feed_refresh_batches.id"))
+    explicit: Mapped[bool] = mapped_column(default=False)
+    status: Mapped[str] = mapped_column(String(16))
+    message: Mapped[str | None] = mapped_column(String(300))
+
+
+class MarkAllReadOperation(Base):
+    __tablename__ = "mark_all_read_operations"
+
+    operation_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    updated_count: Mapped[int]
 
 
 def timestamp(value: datetime | None = None) -> str:

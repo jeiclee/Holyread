@@ -32,7 +32,9 @@ def mock_app(database, sample, handler):
 
 
 def article_path(client):
-    client.post(f"{API}/feeds", json={"url": "https://example.org/feed.xml"}).raise_for_status()
+    feed = client.post(f"{API}/feeds", json={"url": "https://example.org/feed.xml"})
+    feed.raise_for_status()
+    client.post(f"{API}/feeds/{feed.json()['id']}/refresh").raise_for_status()
     article = client.get(f"{API}/articles").raise_for_status().json()["items"][0]
     return f"{API}/articles/{article['id']}"
 

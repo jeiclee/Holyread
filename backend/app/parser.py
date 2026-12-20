@@ -18,6 +18,7 @@ ATOM = "{http://www.w3.org/2005/Atom}feed"
 RDF = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}RDF"
 BLOCKS = {"p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "blockquote", "pre"}
 HIDDEN = {"script", "style", "iframe", "object", "template"}
+MAX_BODY_CHARS = 100_000
 
 
 class FeedText(HTMLParser):
@@ -72,6 +73,10 @@ def safe_link(url: str | None, base: str) -> str | None:
         return None
 
 
+def article_fingerprint(title: str, body: str) -> str:
+    return sha256(f"{title}\n{body}".encode()).hexdigest()
+
+
 @dataclass(frozen=True)
 class ParsedArticle:
     guid: str | None
@@ -113,11 +118,11 @@ def parse_article(entry: feedparser.FeedParserDict, base: str) -> ParsedArticle:
     date = entry.get("published_parsed") or entry.get("updated_parsed")
     published_at = timestamp(datetime.fromtimestamp(timegm(date), UTC)) if date else None
     guid = entry.get("id", "").strip()[:2048] or None
-    plain_body = (body or summary)[:100_000]
+    plain_body = (body or summary)[:MAX_BODY_CHARS]
     return ParsedArticle(
         guid=guid,
         url=safe_link(entry.get("link"), base),
-        fingerprint=sha256(f"{title}\n{plain_body}".encode()).hexdigest(),
+        fingerprint=article_fingerprint(title, plain_body),
         title=title,
         author=clean_text(entry.get("author", ""), "text/plain")[:300] or None,
         summary=" ".join((summary or body).split())[:700],
@@ -127,7 +132,7 @@ def parse_article(entry: feedparser.FeedParserDict, base: str) -> ParsedArticle:
     )
 
 
-def parse_feed(data: bytes, url: str) -> ParsedFeed:
+def parse_feed(data: bytes, url: str, *, article_limit: int = 250) -> ParsedFeed:
     try:
         root = fromstring(data, forbid_dtd=True)
     except (DefusedXmlException, ParseError, ValueError, LookupError) as error:
@@ -149,5 +154,5 @@ def parse_feed(data: bytes, url: str) -> ParsedFeed:
             result.feed.get("subtitle", ""),
             result.feed.get("subtitle_detail", {}).get("type", "text/html"),
         )[:2000],
-        articles=[parse_article(entry, url) for entry in result.entries[:250]],
+        articles=[parse_article(entry, url) for entry in result.entries[:article_limit]],
     )
