@@ -1,0 +1,17 @@
+# Phase 1 implementation plan
+
+Deliver a Simplified Chinese SwiftUI RSS reader on the booted iPhone simulator. A reader can preview and add a public feed, open real articles, and persist saved and read status.
+
+1. **Environment and scaffold.** macOS 27.0.1, Xcode 27.1, Swift 6.4, Python 3.12 via uv, XcodeGen, and Git are installed. The project started with two specification files and no Git metadata. The iPhone 18 Pro simulator is booted. Docker Desktop is installed and was initially stopped.
+2. **Backend.** Create `backend/app/` for FastAPI, bounded public feed fetching, parsing, and persistence. Add migrations and tests in `backend/migrations/` and `backend/tests/`. Use PostgreSQL through Docker Compose and file-backed SQLite as the local development fallback. Verify with `uv run --group dev pytest` and `uv run alembic upgrade head` from `backend/`.
+3. **iOS.** Put the Xcode project and SwiftUI source in `ios/`. Build feed preview and subscription, article lists and details, offline reading cache, and saved/read actions. The simulator connects to the local API on port 8000.
+4. **Acceptance.** Run a simulator build and UI test against the local API using a public feed. Verify the RSS and Atom paths against real publishers, state persistence, and the absence of committed secrets. Document startup and troubleshooting in `README.md` and API behavior in `docs/ARCHITECTURE.md`.
+
+Docker startup and public feed availability are environmental dependencies. The client can use the same API and migrations with SQLite if Docker is unavailable. Phase 1 includes single-reader storage and user-triggered refresh.
+
+## Phase 2 translation
+
+1. Verify the Qwen-MT API and region settings against Alibaba Cloud documentation. Keep the provider settings in the backend process environment.
+2. Add a migration for the per-article translation cache. Expose a translation POST and return an available translation with article details. Keep the feed and article-state routes compatible.
+3. Add manual translation and original/translation switching to the existing SwiftUI reader. Restore cached translations when a reader opens a previously translated article.
+4. Test the provider with an in-process HTTP mock. Verify cache reuse, concurrent requests, source changes, missing configuration and upstream failures. Run the full backend tests, verify migration on both local databases, and build the iPhone simulator target.

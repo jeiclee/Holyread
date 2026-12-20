@@ -1,7 +1,6 @@
 from typing import Annotated, Literal, Self
-from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints, model_validator
 
 
 class FeedURL(BaseModel):
@@ -17,19 +16,6 @@ class FeedSummary(BaseModel):
     site_url: str | None
     description: str
     fetched_at: AwareDatetime
-
-
-class CatalogFeedSummary(BaseModel):
-    feed_id: int
-    name: str
-    description: str
-    category: str | None
-    keywords: list[str]
-    country: str | None
-    language: str | None
-    icon_url: str | None
-    feed_url: str
-    is_subscribed: bool
 
 
 class PreviewArticle(BaseModel):
@@ -76,7 +62,6 @@ class TranslationResponse(Translation):
 class ArticleDetail(ArticleSummary):
     body: str
     body_is_summary: bool
-    image_urls: list[str] = Field(default_factory=list)
     translation: Translation | None = None
 
 
@@ -96,50 +81,6 @@ class ArticleState(BaseModel):
         if self.is_read is None and self.is_saved is None:
             raise ValueError("Supply is_read or is_saved.")
         return self
-
-
-class OperationRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    operation_id: UUID
-
-
-RefreshSourceStatus = Literal[
-    "queued", "running", "updated", "no_new_articles", "not_modified", "failed", "skipped"
-]
-
-
-class RefreshSourceResult(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    feed_id: int
-    title: str
-    status: RefreshSourceStatus
-    new_articles: int
-    message: str | None = None
-
-
-class RefreshBatchResult(BaseModel):
-    id: UUID
-    status: Literal["queued", "running", "completed", "failed"]
-    total_sources: int
-    completed_sources: int
-    new_articles: int
-    successful_sources: int
-    sources: list[RefreshSourceResult]
-
-
-class FullTextResult(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    article_id: int
-    status: Literal["queued", "running", "retrying", "completed", "failed"]
-    message: str | None = None
-
-
-class MarkAllReadResult(BaseModel):
-    operation_id: UUID
-    updated_count: int
 
 
 class Health(BaseModel):

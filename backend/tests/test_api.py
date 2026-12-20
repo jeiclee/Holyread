@@ -1,8 +1,5 @@
-from uuid import uuid4
-
 from fastapi.testclient import TestClient
 
-from app.database import Article, ArticleTranslation, Base, Feed, Subscription
 from app.fetch import FetchedFeed
 from app.main import create_app
 
@@ -36,8 +33,6 @@ def test_article_flow_and_persistence(database, sample):
         feed = client.post(f"{API}/feeds", json=payload).json()
         assert feed["url"] == FEED_URL
         assert client.post(f"{API}/feeds", json=payload).json()["id"] == feed["id"]
-        assert client.get(f"{API}/articles").json()["items"] == []
-        assert client.post(f"{API}/feeds/{feed['id']}/refresh").status_code == 200
 
         page = client.get(f"{API}/articles", params={"limit": 1}).json()
         (article,) = page["items"]
@@ -69,7 +64,6 @@ def test_article_flow_and_persistence(database, sample):
         assert requests == [
             (FEED_URL, None, None),
             (FEED_URL, None, None),
-            (FEED_URL, None, None),
             (FEED_URL, '"original"', None),
             (FEED_URL, '"updated"', None),
         ]
@@ -96,53 +90,3 @@ def test_errors_have_retryable_context(database):
             assert result.status_code == status
             assert result.json()["code"] == code
             assert result.json()["request_id"] == result.headers["X-Request-ID"]
-
-
-def test_health_requires_m1_database_schema(empty_database, migrate):
-    app = create_app(empty_database)
-    try:
-        with TestClient(app) as client:
-            for revision in (None, "0004"):
-                if revision:
-                    migrate(revision)
-                result = client.get("/health")
-                assert result.status_code == 503
-                assert result.json()["code"] == "database_unavailable"
-                assert result.json()["request_id"] == result.headers["X-Request-ID"]
-
-            migrate("head")
-            result = client.get("/health")
-            assert result.status_code == 200
-            assert result.json() == {"status": "ok"}
-    finally:
-        app.state.engine.dispose()
-
-
-def test_legacy_schema_supports_reads_without_starting_refreshes(empty_database):
-    def fetch(*_args):
-        raise AssertionError("startup must not fetch RSS")
-
-    app = create_app(empty_database, fetch)
-    Base.metadata.create_all(
-        app.state.engine,
-        tables=[
-            Feed.__table__,
-            Subscription.__table__,
-            Article.__table__,
-            ArticleTranslation.__table__,
-        ],
-    )
-    with TestClient(app) as client:
-        assert client.get("/health").json() == {"status": "ok"}
-        assert client.get(f"{API}/articles").json()["items"] == []
-        payload = {"operation_id": str(uuid4())}
-        for url, body in [
-            ("/feeds/refresh", payload),
-            ("/articles/mark-all-read", payload),
-            ("/articles/1/full-text", None),
-            ("/feeds/1/refresh", None),
-        ]:
-            result = client.post(API + url, json=body)
-            assert result.status_code == 503
-            assert result.json()["code"] == "m1_schema_required"
-    app.state.engine.dispose()

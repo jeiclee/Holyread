@@ -4,19 +4,13 @@ import OSLog
 enum ReaderError: LocalizedError {
     case service(String)
     case offline
-    case requestTimedOut
-    case resourceMissing(String)
     case malformedResponse
-    case articleUpdated
 
     var errorDescription: String? {
         switch self {
         case .service(let message): message
         case .offline: "无法连接到阅读服务，请确认本地后端已启动。"
-        case .requestTimedOut: "请求超时，请联网后查询操作结果。"
-        case .resourceMissing(let message): message
         case .malformedResponse: "阅读服务返回了无法识别的数据，请重试。"
-        case .articleUpdated: "正文已更新，可以为当前内容重新翻译。"
         }
     }
 }
@@ -47,25 +41,6 @@ struct PreviewResponse: Decodable, Sendable {
     }
 }
 
-struct CatalogFeedResponse: Decodable, Sendable {
-    let feedId: Int
-    let name: String
-    let description: String
-    let category: String?
-    let keywords: [String]
-    let country: String?
-    let language: String?
-    let iconUrl: URL?
-    let feedUrl: URL
-    let isSubscribed: Bool
-
-    var feed: CatalogFeed {
-        CatalogFeed(id: feedId, name: name, description: description, category: category,
-                    keywords: keywords, country: country, language: language, iconURL: iconUrl,
-                    feedURL: feedUrl, isSubscribed: isSubscribed)
-    }
-}
-
 struct ArticleResponse: Decodable, Sendable {
     let id: Int
     let feedId: Int
@@ -80,7 +55,6 @@ struct ArticleResponse: Decodable, Sendable {
     let savedAt: Date?
     let body: String?
     let bodyIsSummary: Bool?
-    let imageUrls: ArticleImageLinks?
     let translation: TranslationResponse?
 
     var article: Article {
@@ -92,7 +66,7 @@ struct ArticleResponse: Decodable, Sendable {
     func detail() throws -> ArticleDetail {
         guard let body, let bodyIsSummary else { throw ReaderError.malformedResponse }
         return ArticleDetail(article: article, body: body, bodyIsSummary: bodyIsSummary,
-                             images: imageUrls?.images ?? [], translation: translation?.model)
+                             translation: translation?.model)
     }
 }
 
@@ -111,72 +85,38 @@ struct PageResponse: Decodable, Sendable {
 }
 
 struct ReaderAPI: Sendable {
-    private struct Failure: Decodable {
-        let message: String
-    }
+    private struct Failure: Decodable { let message: String }
 
     let baseURL: URL
     private let session: URLSession
+    private let translationSession: URLSession
     private let logger = Logger(subsystem: "com.holyread.reader", category: "API")
 
-    static var defaultBaseURL: URL {
+    static var developmentURL: URL {
         #if DEBUG
         if let value = ProcessInfo.processInfo.environment["HOLYREAD_API_BASE_URL"],
            let url = URL(string: value), url.host != nil {
             return url
         }
         #endif
-        #if targetEnvironment(simulator)
-        let allowLoopbackHTTP = true
-        #else
-        let allowLoopbackHTTP = false
-        #endif
-        let configured = Bundle.main.object(forInfoDictionaryKey: "HolyreadAPIBaseURL") as? String
-        if let url = deploymentURL(configured, allowLoopbackHTTP: allowLoopbackHTTP) {
-            return url
-        }
         return URL(string: "http://localhost:8000")!
     }
 
-    static func deploymentURL(_ value: String?, allowLoopbackHTTP: Bool = false) -> URL? {
-        guard let value, let components = URLComponents(string: value),
-              let scheme = components.scheme?.lowercased(),
-              let host = components.host, !host.isEmpty,
-              components.user == nil, components.password == nil,
-              components.query == nil, components.fragment == nil else { return nil }
-        let isLoopback = ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host.lowercased())
-        guard scheme == "https" || (allowLoopbackHTTP && scheme == "http" && isLoopback) else { return nil }
-        return components.url
-    }
-
-    init(baseURL: URL, session: URLSession? = nil) {
+    init(baseURL: URL) {
         self.baseURL = baseURL
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 20
         configuration.timeoutIntervalForResource = 25
-        self.session = session ?? URLSession(configuration: configuration)
+        session = URLSession(configuration: configuration)
+        configuration.timeoutIntervalForRequest = 135
+        configuration.timeoutIntervalForResource = 140
+        translationSession = URLSession(configuration: configuration)
     }
 
     func get<Response: Decodable & Sendable>(
         _ path: String, query: [URLQueryItem] = []
     ) async throws -> Response {
         try await request(path, method: "GET", query: query)
-    }
-
-    func catalogFeeds(
-        query: String?, category: String?, limit: Int, offset: Int
-    ) async throws -> [CatalogFeedResponse] {
-        var items = [
-            URLQueryItem(name: "limit", value: String(limit)),
-            URLQueryItem(name: "offset", value: String(offset))
-        ]
-        if let query = query?.trimmingCharacters(in: .whitespacesAndNewlines), !query.isEmpty {
-            items.append(URLQueryItem(name: "q", value: query))
-        }
-        if let category = category?.trimmingCharacters(in: .whitespacesAndNewlines), !category.isEmpty {
-            items.append(URLQueryItem(name: "category", value: category))
-        }
-        return try await get("catalog/feeds", query: items)
     }
 
     func write<Response: Decodable & Sendable>(
@@ -186,35 +126,25 @@ struct ReaderAPI: Sendable {
         return try await request(path, method: method, body: encoded)
     }
 
-    func delete(_ path: String) async throws {
-        _ = try await responseData(path, method: "DELETE")
+    func translate(id: Int) async throws -> ArticleTranslation {
+        let response: TranslationResponse = try await request(
+            "articles/\(id)/translate", method: "POST", requestSession: translationSession
+        )
+        return response.model
     }
 
     private func request<Response: Decodable & Sendable>(
-        _ path: String, method: String, query: [URLQueryItem] = [], body: Data? = nil
+        _ path: String, method: String, query: [URLQueryItem] = [], body: Data? = nil,
+        requestSession: URLSession? = nil
     ) async throws -> Response {
-        let data = try await responseData(path, method: method, query: query, body: body)
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        decoder.dateDecodingStrategy = .iso8601
-        do {
-            return try decoder.decode(Response.self, from: data)
-        } catch {
-            logger.error("Could not decode API response.")
-            throw ReaderError.malformedResponse
-        }
-    }
-
-    private func responseData(
-        _ path: String, method: String, query: [URLQueryItem] = [], body: Data? = nil
-    ) async throws -> Data {
         let endpoint = baseURL.appending(path: "api/v1").appending(path: path)
         guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
             throw ReaderError.malformedResponse
         }
         if !query.isEmpty { components.queryItems = query }
         guard let url = components.url else { throw ReaderError.malformedResponse }
-        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData,
+                                 timeoutInterval: requestSession == nil ? 20 : 135)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let body {
@@ -225,25 +155,32 @@ struct ReaderAPI: Sendable {
         let data: Data
         let response: URLResponse
         do {
-            (data, response) = try await session.data(for: request)
+            (data, response) = try await (requestSession ?? session).data(for: request)
             try Task.checkCancellation()
         } catch let error as URLError {
             if error.code == .cancelled { throw CancellationError() }
             logger.warning("Request failed (\(method, privacy: .public)): \(error.errorCode)")
-            if error.code == .timedOut { throw ReaderError.requestTimedOut }
+            if error.code == .timedOut && requestSession != nil {
+                throw ReaderError.service("等待译文超时，请稍后重试。")
+            }
             throw ReaderError.offline
         }
         guard let response = response as? HTTPURLResponse else {
             throw ReaderError.malformedResponse
         }
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .iso8601
         guard (200..<300).contains(response.statusCode) else {
             logger.warning("API returned HTTP \(response.statusCode)")
-            let payload = try? JSONDecoder().decode(Failure.self, from: data)
-            if response.statusCode == 404 {
-                throw ReaderError.resourceMissing(payload?.message ?? "暂时找不到这项操作或内容。")
-            }
+            let payload = try? decoder.decode(Failure.self, from: data)
             throw ReaderError.service(payload?.message ?? "阅读服务暂时不可用，请稍后重试。")
         }
-        return data
+        do {
+            return try decoder.decode(Response.self, from: data)
+        } catch {
+            logger.error("Could not decode API response.")
+            throw ReaderError.malformedResponse
+        }
     }
 }

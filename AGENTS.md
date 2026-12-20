@@ -1,6 +1,6 @@
-# 我去读项目开发规范
+# RSS 阅读器（Feedly 类）— Codex 项目执行说明
 
-> 项目名称为「我去读」（iHolyRead）。
+> 项目代号：知流（暂定名，可由产品负责人修改）  
 > 文档用途：将本文件放在代码仓库根目录，作为 Codex 的项目总指令与实施规格。  
 > 目标：构建面向中国用户的原生 Apple RSS 阅读器，覆盖 Feedly 类产品的核心能力，并增加基于阿里云通义千问的外语文章中文翻译。  
 > 重要：这是功能类别与工作流对标，不得复制 Feedly 的源代码、商标、专有文案、图标或受版权保护的界面设计。
@@ -12,15 +12,15 @@
 你是一名负责交付可运行软件的资深 iOS、后端和测试工程师。请遵循以下规则：
 
 1. **先检查仓库，再动手**：读取现有文件、目录、Git 状态、项目配置；不要覆盖已有用户工作。
-2. **先输出实施计划**：列出当前阶段目标、将新增/修改的文件、风险和验证命令。计划确认后再实现；如果在自动执行模式下无需等待确认，则先写计划文件 `docs/开发实施计划.md`。
+2. **先输出实施计划**：列出当前阶段目标、将新增/修改的文件、风险和验证命令。计划确认后再实现；如果在自动执行模式下无需等待确认，则先写计划文件 `docs/IMPLEMENTATION_PLAN.md`。
 3. **小步交付**：每个阶段结束都必须能编译或通过相应测试。禁止一次生成庞大但不能运行的代码。
 4. **不得伪造完成**：没有实际执行构建/测试，不得声称通过。遇到缺少 Xcode、证书、API Key、数据库等外部条件时，明确列出阻塞项，并用 Mock/本地替身继续开发。
-5. **密钥安全**：服务端 API Key、数据库密码、JWT Secret 只能放服务端环境变量或密钥管理系统。用户在 iOS 填写的模型 API Key 只保存在本机钥匙串，调用时仅发送给用户配置的 HTTPS 模型服务。真实密钥不得写入源码、Git、日志或测试快照。
+5. **密钥安全**：DashScope/Qwen API Key、数据库密码、JWT Secret 只能放服务端环境变量或密钥管理系统。绝不写入 iOS App、Git、日志或测试快照。
 6. **所有网络调用均有超时、错误处理、重试边界和可观测日志**。日志不得包含 API Key、用户隐私正文或完整认证令牌。
 7. **先做可靠的 RSS 与阅读体验，再做高级 AI**。不能用 AI 功能掩盖基础订阅、同步、阅读和离线功能缺陷。
 8. **采用可替换适配器**：RSS 抓取、全文提取、翻译模型、推送服务均通过接口隔离，避免绑定单一供应商。
 9. **每个功能必须有验收标准和测试**。新增数据库表必须有迁移；修改 API 必须更新 OpenAPI/接口文档。
-10. **用户可见文案和项目文档使用简体中文**，代码标识符和日志使用英文；为后续繁体中文、英文预留本地化能力。
+10. **用户可见文案默认简体中文**，代码标识符、日志和技术文档使用英文；为后续繁体中文、英文预留本地化能力。
 
 如果产品规格与现有代码冲突，先报告冲突和推荐方案，不要静默删改既有功能。
 
@@ -184,7 +184,7 @@ P0：
 
 ---
 
-## 3. 人工智能翻译规范
+## 3. AI 翻译规格（项目差异化核心）
 
 ### 3.1 用户体验
 
@@ -209,9 +209,9 @@ P0：
 9. 用户取消翻译后，尽可能取消未开始任务；正在进行的模型请求允许完成但不应重复提交。
 10. 不得将用户私有文章或订阅列表用于模型训练；遵循供应商数据处理条款，并在隐私政策披露必要的数据传输。
 
-### 3.3 模型接入架构
+### 3.3 Qwen 接入架构
 
-iOS 当前使用用户自带模型。用户在「翻译设置」保存接口地址、模型名称和 API Key，点按阅读页翻译按钮后才请求配置的 HTTPS 模型服务。译文保存在本机缓存，简体中文是当前翻译目标。下述服务端配置用于旧版客户端兼容。
+**严禁 iOS 客户端直连 Qwen API。** 客户端调用自有后端，后端通过 `TranslationProvider` 接口调用阿里云 Model Studio。
 
 建议：
 - 供应商：阿里云百炼 / Model Studio。
@@ -235,7 +235,7 @@ QWEN_MAX_RETRIES=2
 QWEN_MAX_CHUNK_CHARS=5000
 ```
 
-不要假设所有模型、区域都使用相同请求参数。Codex 必须先根据官方文档核实所选模型的接口地址、参数名、字符限制、语言代码、计费规则和流式支持，再实现适配器，并将核实日期与链接写入 `docs/千问翻译接入说明.md`。
+不要假设所有模型、区域都使用相同请求参数。Codex 必须先根据官方文档核实所选模型的 endpoint、参数名、字符限制、语言代码、计费规则和流式支持，再实现 Adapter，并将核实日期与链接写入 `docs/AI_TRANSLATION.md`。
 
 ### 3.4 翻译任务与成本控制
 
@@ -473,7 +473,7 @@ backend/
 
 ---
 
-## 6. 后端接口草案
+## 6. API 草案
 
 统一前缀：`/api/v1`；JSON；UTC ISO-8601 时间；分页采用 cursor。
 
@@ -533,7 +533,7 @@ PATCH  /settings
 
 ---
 
-## 7. 页面与导航
+## 7. UI 页面与导航
 
 底部 Tab 建议：
 1. **订阅**：全部、未读、文件夹、订阅源。
@@ -574,7 +574,7 @@ PATCH  /settings
 
 ## 8. 安全、隐私与合规要求
 
-1. 服务端的 Qwen API Key 保存在服务端环境或密钥管理系统。用户自带的 API Key 保存在自己的 iOS 钥匙串。iOS 包内不得包含密钥。
+1. Qwen API Key 仅在服务端；iOS 包内不得包含密钥。
 2. 密码使用成熟哈希算法（Argon2id 或 bcrypt），不自行设计加密方案。
 3. HTTPS；敏感配置通过环境变量/Secret Manager。
 4. RSS 抓取器必须防 SSRF、XML 外部实体（XXE）、恶意重定向和超大响应。
@@ -618,18 +618,18 @@ PATCH  /settings
 
 ---
 
-## 10. 分阶段开发路线（必须按顺序执行）
+## 10. 分阶段开发路线（Codex 必须按顺序执行）
 
-### 准备阶段 · 仓库检查与技术验证
+### Phase 0 — 仓库检查与技术验证
 任务：
 - 检查开发环境是否有 macOS/Xcode、Python、Docker。
 - 初始化仓库结构、README、`.gitignore`、`.env.example`。
-- 创建 `docs/开发实施计划.md`、`docs/项目架构与接口.md`。
+- 创建 `docs/IMPLEMENTATION_PLAN.md`、`docs/ARCHITECTURE.md`。
 - 验证一个公开 RSS Feed 的解析。
 - 验证 Qwen-MT 当前官方 API 文档与目标区域是否可用；没有 Key 时只做 Mock。
 交付：项目骨架、技术决策记录、环境检查报告。
 
-### 第一阶段 · RSS 阅读基础功能（优先级最高）
+### Phase 1 — RSS 阅读 MVP（优先级最高）
 任务：
 - 后端 Feed 添加/预览/抓取/文章去重 API。
 - PostgreSQL 数据模型和 Alembic 迁移。
@@ -638,14 +638,14 @@ PATCH  /settings
 - 单篇已读/未读、收藏。
 交付：可在模拟器运行，添加一个 RSS 地址并阅读文章。
 
-### 第二阶段 · 账号与多设备同步
+### Phase 2 — 账号与多设备同步
 任务：
 - 注册登录、Token 刷新。
 - 用户订阅、文件夹、文章状态服务端同步。
 - OPML 导入/导出。
 交付：账号在两台设备数据一致。
 
-### 第三阶段 · 千问翻译
+### Phase 3 — 千问翻译
 任务：
 - TranslationProvider 抽象。
 - Qwen-MT Adapter。
@@ -654,7 +654,7 @@ PATCH  /settings
 - 目标语言与自动翻译设置。
 交付：真实文章可从外语翻译为简体中文；Mock 模式可用于自动化测试。
 
-### 第四阶段 · 阅读增强能力
+### Phase 4 — Feedly 类增强能力
 任务：
 - 搜索、Boards/收藏夹。
 - 静音规则和基础过滤器。
@@ -662,7 +662,7 @@ PATCH  /settings
 - 通知（若 APNs 配置齐全）。
 交付：核心阅读工作流完整。
 
-### 第五阶段 · 稳定性与发布准备
+### Phase 5 — 稳定性与发布准备
 任务：
 - 性能、网络、安全、隐私检查。
 - 大量订阅源压力测试。
@@ -670,7 +670,7 @@ PATCH  /settings
 - App Store 素材、隐私说明、用户协议和上架检查清单。
 交付：Release Candidate 与发布报告。
 
-**完成第一阶段后才能开发人工智能功能。**
+**禁止跳过 Phase 1 直接堆叠 AI 功能。**
 
 ---
 
@@ -694,7 +694,7 @@ PATCH  /settings
 
 不要：
 - 不要把所有逻辑写进一个 SwiftUI View。
-- 不要让客户端直接访问 PostgreSQL 或 Redis。
+- 不要让客户端直接访问 PostgreSQL、Redis 或 Qwen。
 - 不要在本地存储明文密码或 API Key。
 - 不要假设 iOS 后台任务能按固定间隔执行。
 - 不要为了“像 Feedly”而复制其品牌或界面。
@@ -705,30 +705,30 @@ PATCH  /settings
 
 ## 12. 第一条 Codex 启动任务（复制执行）
 
-先执行准备阶段的任务：
+请先不要直接写完整产品。请执行 Phase 0：
 
 1. 检查当前仓库、操作系统、Xcode、Swift、Python、Docker 和 Git 环境。
 2. 若仓库为空，按本文件建立 `ios/`、`backend/`、`docs/` 目录；若已有项目，先分析并提出兼容方案。
-3. 创建 `README.md`、`.gitignore`、`backend/.env.example`、`docs/开发实施计划.md`、`docs/项目架构与接口.md`。
+3. 创建 `README.md`、`.gitignore`、`backend/.env.example`、`docs/IMPLEMENTATION_PLAN.md`、`docs/ARCHITECTURE.md`。
 4. 在 `backend/` 建立最小 FastAPI 健康检查服务，在 `ios/` 建立最小 SwiftUI App（若当前环境无法运行 Xcode，生成项目文件并记录无法构建的原因）。
 5. 为 RSS 解析建立一个独立模块和 fixture 测试，至少覆盖一份 RSS 2.0 与一份 Atom 样例。
-6. 核实阿里云 Qwen-MT 官方文档中的接口地址、模型名、语言参数、请求结构、字符限制、错误码和计费页面，将核实日期、文档链接和待确认项写入 `docs/千问翻译接入说明.md`。参数以官方文档为准。
+6. 核实阿里云 Qwen-MT 当前官方 API 文档：endpoint、模型名、语言参数、请求结构、字符限制、错误码、价格入口；将核实日期、文档链接和待确认项写入 `docs/AI_TRANSLATION.md`。不得猜参数。
 7. 创建 Mock TranslationProvider，但暂不调用真实 Qwen。
 8. 运行能运行的测试和构建命令。
-9. 最后只汇报准备阶段的结果、阻塞项和第一阶段计划。第二阶段及以后的内容按开发路线推进。
+9. 最后只汇报 Phase 0 的结果、阻塞项和 Phase 1 计划。不要提前实现 Phase 2 以后内容。
 
 ---
 
 ## 13. 参考资料（实现前再次核实）
 
-- [Feedly 接口概览](https://developers.feedly.com/reference/api-overview)
-- [Feedly 信息源接口](https://developers.feedly.com/reference/feeds-api)
-- [Feedly 收藏夹接口](https://developers.feedly.com/reference/boards-api)
-- [Feedly 人工智能信息源](https://developers.feedly.com/docs/ai-feeds-1)
-- [Feedly 静音规则](https://developers.feedly.com/docs/mute-filters)
-- [阿里云百炼 Qwen-MT 接口](https://help.aliyun.com/en/model-studio/qwen-mt-api)
-- [阿里云百炼机器翻译](https://www.alibabacloud.com/help/en/model-studio/machine-translation)
-- [苹果 SwiftData 数据存储](https://developer.apple.com/documentation/swiftdata)
-- [苹果后台任务](https://developer.apple.com/documentation/backgroundtasks)
+- Feedly API Overview: https://developers.feedly.com/reference/api-overview
+- Feedly Feeds API: https://developers.feedly.com/reference/feeds-api
+- Feedly Boards API: https://developers.feedly.com/reference/boards-api
+- Feedly AI Feeds: https://developers.feedly.com/docs/ai-feeds-1
+- Feedly Mute Filters: https://developers.feedly.com/docs/mute-filters
+- Alibaba Cloud Model Studio Qwen-MT API: https://help.aliyun.com/en/model-studio/qwen-mt-api
+- Alibaba Cloud Model Studio Machine Translation: https://www.alibabacloud.com/help/en/model-studio/machine-translation
+- Apple SwiftData: https://developer.apple.com/documentation/swiftdata
+- Apple BackgroundTasks: https://developer.apple.com/documentation/backgroundtasks
 
 注意：Feedly 官方 API 文档仅作为理解 RSS 聚合产品资源模型的参考。本项目应建立自己的后端和数据模型，不依赖 Feedly 私有账户数据，也不假设 Feedly API 免费或允许将其作为本产品的后端。

@@ -4,7 +4,6 @@
 !.env.example
 .venv/
 __pycache__/
-*.py[cod]
 .pytest_cache/
 .ruff_cache/
 data/
@@ -43,19 +42,11 @@ secrets.yaml
 *.db
 *.db-*
 *.dump
-*.dump.*
-*.backup
-*.bak
-backups/
-Holy[Rr]ead_Backups*/
 
 # Local development and generated output
 *.log
 *.log.*
-*.pid
 venv/
 Build/
 *.xcarchive/
 *.xcresult/
-*.dSYM/
-*.ipa
