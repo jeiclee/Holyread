@@ -25,6 +25,13 @@ class Feed(Base):
     last_modified: Mapped[str | None] = mapped_column(Text)
 
 
+class Subscription(Base):
+    __tablename__ = "subscriptions"
+
+    feed_id: Mapped[int] = mapped_column(ForeignKey("feeds.id"), primary_key=True)
+    created_at: Mapped[str] = mapped_column(String(20))
+
+
 class Article(Base):
     __tablename__ = "articles"
     __table_args__ = (

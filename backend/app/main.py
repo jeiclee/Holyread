@@ -7,11 +7,11 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from .database import Article, Feed, database_url, make_engine, timestamp
+from .database import Article, Feed, Subscription, database_url, make_engine, timestamp
 from .errors import APIProblem
 from .fetch import FeedError, FetchedFeed, fetch_feed, normalize_url
 from .parser import parse_feed
@@ -28,7 +28,7 @@ from .schemas import (
     PreviewArticle,
     TranslationResponse,
 )
-from .store import save_feed
+from .store import save_feed, save_subscription
 from .translation_provider import QwenMT, TranslationProvider
 from .translations import cached_translation, translate_article
 
@@ -94,7 +94,7 @@ def create_app(
 
 @router.get("/feeds")
 def list_feeds(db: DB) -> list[FeedSummary]:
-    feeds = db.scalars(select(Feed).order_by(Feed.title, Feed.id))
+    feeds = db.scalars(select(Feed).join(Subscription).order_by(Feed.title, Feed.id))
     return [FeedSummary.model_validate(feed) for feed in feeds]
 
 
@@ -115,16 +115,33 @@ def preview_feed(payload: FeedURL, request: Request) -> FeedPreview:
 @router.post("/feeds")
 def add_feed(payload: FeedURL, db: DB, request: Request) -> FeedSummary:
     url = normalize_url(payload.url)
-    existing = db.scalar(select(Feed).where(Feed.url == url))
-    if existing:
-        return FeedSummary.model_validate(existing)
-    db.rollback()
-    fetched = request.app.state.fetch(url, None, None)
-    if fetched.data is None:
-        raise FeedError("empty_response", "订阅源没有返回内容，请重试。", 502)
-    parsed = parse_feed(fetched.data, fetched.url)
-    feed_id = save_feed(db, url, parsed, fetched, timestamp())
+    feed_id = db.scalar(select(Feed.id).where(Feed.url == url))
+    if feed_id is None:
+        db.rollback()
+        fetched = request.app.state.fetch(url, None, None)
+        if fetched.data is None:
+            raise FeedError("empty_response", "订阅源没有返回内容，请重试。", 502)
+        parsed = parse_feed(fetched.data, fetched.url)
+        feed_id = save_feed(db, url, parsed, fetched, timestamp())
+    save_subscription(db, feed_id)
+    db.commit()
     return FeedSummary.model_validate(db.get(Feed, feed_id))
+
+
+@router.put("/subscriptions/{feed_id}", responses={404: {"model": APIError}})
+def subscribe_to_feed(feed_id: int, db: DB) -> FeedSummary:
+    feed = db.get(Feed, feed_id)
+    if feed is None:
+        raise FeedError("feed_not_found", "找不到这条订阅源。", 404)
+    save_subscription(db, feed_id)
+    db.commit()
+    return FeedSummary.model_validate(feed)
+
+
+@router.delete("/subscriptions/{feed_id}", status_code=204)
+def unsubscribe_from_feed(feed_id: int, db: DB) -> None:
+    db.execute(delete(Subscription).where(Subscription.feed_id == feed_id))
+    db.commit()
 
 
 @router.post("/feeds/{feed_id}/refresh")
@@ -139,9 +156,9 @@ def refresh_feed(feed_id: int, db: DB, request: Request) -> FeedSummary:
     fetched_at = timestamp()
     if fetched.data is None:
         db.execute(update(Feed).where(Feed.id == feed_id).values(fetched_at=fetched_at))
-        db.commit()
     else:
         save_feed(db, url, parse_feed(fetched.data, fetched.url), fetched, fetched_at)
+    db.commit()
     return FeedSummary.model_validate(db.get(Feed, feed_id))
 
 
@@ -180,6 +197,8 @@ def list_articles(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> ArticlePage:
     query = select(Article, Feed.title).join(Feed, Feed.id == Article.feed_id)
+    if stream in ("all", "unread"):
+        query = query.join(Subscription, Subscription.feed_id == Article.feed_id)
     order = Article.sort_at
     if stream == "unread":
         query = query.where(Article.is_read.is_(False))

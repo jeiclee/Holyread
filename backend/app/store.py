@@ -5,7 +5,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
-from .database import Article, Feed
+from .database import Article, Feed, Subscription, timestamp
 from .fetch import FetchedFeed
 from .parser import ParsedArticle, ParsedFeed
 
@@ -30,8 +30,16 @@ def save_feed(
     )
     feed_id = db.execute(statement.returning(Feed.id)).scalar_one()
     store_articles(db, feed_id, parsed.articles, fetched_at)
-    db.commit()
     return feed_id
+
+
+def save_subscription(db: Session, feed_id: int) -> None:
+    insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
+    db.execute(
+        insert(Subscription)
+        .values(feed_id=feed_id, created_at=timestamp())
+        .on_conflict_do_nothing(index_elements=[Subscription.feed_id])
+    )
 
 
 def store_articles(

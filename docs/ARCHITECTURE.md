@@ -6,6 +6,8 @@ FastAPI fetches public HTTP and HTTPS feed URLs with urllib3. Each redirect reso
 
 SQLAlchemy persists one reader's library in PostgreSQL or development SQLite. Both use the same Alembic migration. Feed URLs are normalized and unique. Feed and article writes commit together. Articles are matched within a feed by normalized article URL, GUID or Atom ID, or a content fingerprint when the source provides neither. A refresh preserves saved and read state. The single-feed refresh endpoint uses conditional requests when the source supplies validators. The latest fetch time updates when the publisher returns HTTP 304.
 
+Migration `0003` creates one subscription for each previously saved feed. `subscriptions.feed_id` is both the primary key and a foreign key to `feeds.id`. Adding a new feed commits its articles and subscription together. Cancellation removes the relationship and preserves the feed, articles, reading state, and cached translations. Feed-specific and saved article lists remain available after cancellation. Back up the library and apply `alembic upgrade head` before restarting the API with the new code.
+
 The reader requests translation on demand. The API calls Qwen-MT with the feed's title and available body, then stores a completed Simplified Chinese translation against the article fingerprint. A short-lived database claim prevents duplicate requests for the same article while leaving the article available for RSS refresh, bookmarks, and read updates. Opening a translated article loads the cache with its detail. [Translation configuration and API behavior](AI_TRANSLATION.md)
 
 The development API listens on loopback. Compose also publishes PostgreSQL only on loopback with development-only local access. No credentials are needed for simulator use.
@@ -19,9 +21,11 @@ All reader routes use the /api/v1 prefix. Dates use UTC ISO 8601.
 | GET /health | Check that the service can query the migrated database. |
 | GET /feeds | List the saved subscriptions. |
 | POST /feeds/preview | Preview a feed and its first five headlines. |
-| POST /feeds | Add a feed and import up to 250 entries from the returned document. Repeating a normalized URL returns the existing subscription. |
+| POST /feeds | Subscribe by URL and import up to 250 entries for a new feed. An existing normalized URL reuses its feed record and ensures it is subscribed. |
+| PUT /subscriptions/{feed_id} | Subscribe to an existing feed by ID. Returns the existing feed summary on repeated calls and 404 if the feed does not exist. |
+| DELETE /subscriptions/{feed_id} | Remove the subscription only. Returns 204 even if the relationship was already absent. |
 | POST /feeds/{id}/refresh | Fetch new feed entries and update existing ones. |
-| GET /articles | List articles with stream, feed_id, cursor, and limit. Streams are all, unread, saved, and feed. A feed stream requires feed_id. |
+| GET /articles | List articles with stream, feed_id, cursor, and limit. The all and unread streams include subscribed feeds only. The saved stream includes saved articles from any feed. A feed stream requires feed_id. |
 | GET /articles/{id} | Load article metadata, body, reading state, and a current cached translation when available. |
 | PATCH /articles/{id}/state | Set is_read, is_saved, or both. Repeating a save keeps the original saved time. |
 | POST /articles/{id}/translate | Return a current cached Simplified Chinese translation or request and save one. Also available at /api/articles/{id}/translate. |

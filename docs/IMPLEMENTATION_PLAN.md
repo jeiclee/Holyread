@@ -15,3 +15,9 @@ Docker startup and public feed availability are environmental dependencies. The 
 2. Add a migration for the per-article translation cache. Expose a translation POST and return an available translation with article details. Keep the feed and article-state routes compatible.
 3. Add manual translation and original/translation switching to the existing SwiftUI reader. Restore cached translations when a reader opens a previously translated article.
 4. Test the provider with an in-process HTTP mock. Verify cache reuse, concurrent requests, source changes, missing configuration and upstream failures. Run the full backend tests, verify migration on both local databases, and build the iPhone simulator target.
+
+## Phase 4 step 1 — Separate feeds from subscriptions
+
+1. Add Alembic revision `0003` and tests for an upgrade from `0002` with two feeds, 34 articles, reading state, and a cached translation. Verify with `pytest` on SQLite and with `HOLYREAD_TEST_POSTGRES_URL` pointing to a disposable PostgreSQL database.
+2. Update `backend/app/database.py`, `store.py`, and `main.py`. Backfill one subscription per existing feed. Commit a new feed, its articles, and its subscription together. Remove only the subscription on cancellation. Keep the existing feed response and filter the all and unread article streams by subscription. Document the API in `docs/ARCHITECTURE.md`.
+3. Run the full backend suite on both databases and compare all existing feed, article, and translation rows before and after upgrading an isolated PostgreSQL copy. The new API code requires revision `0003`. Back up the local library before any in-place upgrade and apply it with the API stopped.
