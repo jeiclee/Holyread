@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.org/">
+  <title>Fixture Journal</title>
+  <id>urn:example:journal</id>
+  <link href="/journal" />
+  <updated>2026-11-20T09:00:00Z</updated>
+  <entry>
+    <title>Atom article</title>
+    <id>urn:example:atom</id>
+    <link href="articles/one" />
+    <updated>2026-11-20T17:30:00+08:00</updated>
+    <author><name>RSS Author</name></author>
+    <summary>Atom summary</summary>
+    <content type="text">A &lt; B</content>
+  </entry>
+</feed>

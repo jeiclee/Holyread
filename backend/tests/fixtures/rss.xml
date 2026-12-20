@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Fixture Tech</title>
+    <link>https://example.org/</link>
+    <description>RSS test articles</description>
+    <item>
+      <title>Article &amp; notes</title>
+      <link>https://example.org/new#comments</link>
+      <guid isPermaLink="false">first</guid>
+      <pubDate>Fri, 20 Nov 2026 09:00:00 GMT</pubDate>
+      <description>Short summary</description>
+      <content:encoded><![CDATA[<p>First paragraph.</p><script>bad()</script><p>Second paragraph.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Earlier article</title>
+      <link>https://example.org/earlier</link>
+      <guid isPermaLink="false">second</guid>
+      <pubDate>Thu, 19 Nov 2026 09:00:00 GMT</pubDate>
+      <description><![CDATA[<p>Summary only.</p>]]></description>
+    </item>
+  </channel>
+</rss>
