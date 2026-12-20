@@ -34,6 +34,17 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  HolyreadTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Holyread
+    settings:
+      base:
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.holyread.reader.tests
   HolyreadUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -50,4 +61,4 @@ schemes:
       targets:
         Holyread: all
     test:
-      targets: [HolyreadUITests]
+      targets: [HolyreadTests, HolyreadUITests]

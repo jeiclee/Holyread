@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		2ACC9740066D862A18A1170D /* HolyreadApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 496456B9396EE65051B53C51 /* HolyreadApp.swift */; };
+		69067E99939A93D2F986088C /* SubscriptionCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4387B398711E1DD6227E39E /* SubscriptionCacheTests.swift */; };
 		71BBD74C0A804CABA9B57AD6 /* ArticleListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C19E605D021217022B0D3671 /* ArticleListView.swift */; };
 		76611A1C4279ADE9B04AE7DF /* SubscriptionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 189D0D3E0F079ED836EDBC14 /* SubscriptionsView.swift */; };
 		8EF6D446695C46E2FB906A70 /* ReaderRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41DA03E266FF9394C42C4219 /* ReaderRepository.swift */; };
@@ -20,6 +21,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		A3DF8E2E233F3488D63FEAAB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C311E2E3A481872977DAD820 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AFD56A19172AC5D4F406E32E;
+			remoteInfo = Holyread;
+		};
 		BEDCB90B54E3C688901B1A9C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = C311E2E3A481872977DAD820 /* Project object */;
@@ -38,7 +46,9 @@
 		496456B9396EE65051B53C51 /* HolyreadApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HolyreadApp.swift; sourceTree = "<group>"; };
 		524CC7F462A99586F8B263CF /* ReaderFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderFlowTests.swift; sourceTree = "<group>"; };
 		66697D77CBF06596615EFA11 /* Holyread.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Holyread.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		791BACBB59F255E708FF0EB8 /* HolyreadTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HolyreadTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0DE5D8A9E8A9CDF87561645 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		B4387B398711E1DD6227E39E /* SubscriptionCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionCacheTests.swift; sourceTree = "<group>"; };
 		C19E605D021217022B0D3671 /* ArticleListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArticleListView.swift; sourceTree = "<group>"; };
 		D7C259B0C547C23EDF826614 /* HolyreadUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HolyreadUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DF9E32ADA542E779BF767B72 /* ViewModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewModels.swift; sourceTree = "<group>"; };
@@ -67,6 +77,7 @@
 			isa = PBXGroup;
 			children = (
 				038F7F9FB4D395B0BD4155C1 /* Sources */,
+				F77BEBA2B85C334048E2B0A5 /* Tests */,
 				DF96ECDBD7DC91F51020CD69 /* UITests */,
 				B3D68BF33951DDDDDFABBC4A /* Products */,
 			);
@@ -76,6 +87,7 @@
 			isa = PBXGroup;
 			children = (
 				66697D77CBF06596615EFA11 /* Holyread.app */,
+				791BACBB59F255E708FF0EB8 /* HolyreadTests.xctest */,
 				D7C259B0C547C23EDF826614 /* HolyreadUITests.xctest */,
 			);
 			name = Products;
@@ -87,6 +99,14 @@
 				524CC7F462A99586F8B263CF /* ReaderFlowTests.swift */,
 			);
 			path = UITests;
+			sourceTree = "<group>";
+		};
+		F77BEBA2B85C334048E2B0A5 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				B4387B398711E1DD6227E39E /* SubscriptionCacheTests.swift */,
+			);
+			path = Tests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -109,6 +129,24 @@
 			productName = HolyreadUITests;
 			productReference = D7C259B0C547C23EDF826614 /* HolyreadUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		A763CE96328C5631D32546C0 /* HolyreadTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EFA44BB7ECA2C06337A2D0B5 /* Build configuration list for PBXNativeTarget "HolyreadTests" */;
+			buildPhases = (
+				5E41C45C0DB07D70EC5ED097 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F811A06BFCCE3B4614DA7AB6 /* PBXTargetDependency */,
+			);
+			name = HolyreadTests;
+			packageProductDependencies = (
+			);
+			productName = HolyreadTests;
+			productReference = 791BACBB59F255E708FF0EB8 /* HolyreadTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 		AFD56A19172AC5D4F406E32E /* Holyread */ = {
 			isa = PBXNativeTarget;
@@ -157,6 +195,7 @@
 			projectRoot = "";
 			targets = (
 				AFD56A19172AC5D4F406E32E /* Holyread */,
+				A763CE96328C5631D32546C0 /* HolyreadTests */,
 				086C8E00AD71727E5FF9C394 /* HolyreadUITests */,
 			);
 		};
@@ -189,6 +228,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E41C45C0DB07D70EC5ED097 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				69067E99939A93D2F986088C /* SubscriptionCacheTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D9F3B1DE145151DA1D273221 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -204,6 +251,11 @@
 			isa = PBXTargetDependency;
 			target = AFD56A19172AC5D4F406E32E /* Holyread */;
 			targetProxy = BEDCB90B54E3C688901B1A9C /* PBXContainerItemProxy */;
+		};
+		F811A06BFCCE3B4614DA7AB6 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = AFD56A19172AC5D4F406E32E /* Holyread */;
+			targetProxy = A3DF8E2E233F3488D63FEAAB /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -234,6 +286,16 @@
 			};
 			name = Debug;
 		};
+		81291715829E34BDDBA71CFA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.holyread.reader.tests;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Holyread.app/Holyread";
+			};
+			name = Release;
+		};
 		8A67D9C5CF71425AA9ACAF5F /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -263,6 +325,16 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.holyread.reader.uitests;
 				TEST_TARGET_NAME = Holyread;
+			};
+			name = Debug;
+		};
+		DBA911D63718A4008C32D909 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.holyread.reader.tests;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Holyread.app/Holyread";
 			};
 			name = Debug;
 		};
@@ -301,6 +373,15 @@
 			buildConfigurations = (
 				C1AE54256EED2D76DE258E5A /* Debug */,
 				ECF95D243FA165E79C93FCEF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EFA44BB7ECA2C06337A2D0B5 /* Build configuration list for PBXNativeTarget "HolyreadTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DBA911D63718A4008C32D909 /* Debug */,
+				81291715829E34BDDBA71CFA /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

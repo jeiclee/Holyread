@@ -102,12 +102,12 @@ struct ReaderAPI: Sendable {
         return URL(string: "http://localhost:8000")!
     }
 
-    init(baseURL: URL) {
+    init(baseURL: URL, session: URLSession? = nil) {
         self.baseURL = baseURL
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 20
         configuration.timeoutIntervalForResource = 25
-        session = URLSession(configuration: configuration)
+        self.session = session ?? URLSession(configuration: configuration)
         configuration.timeoutIntervalForRequest = 135
         configuration.timeoutIntervalForResource = 140
         translationSession = URLSession(configuration: configuration)
@@ -126,6 +126,10 @@ struct ReaderAPI: Sendable {
         return try await request(path, method: method, body: encoded)
     }
 
+    func delete(_ path: String) async throws {
+        _ = try await responseData(path, method: "DELETE")
+    }
+
     func translate(id: Int) async throws -> ArticleTranslation {
         let response: TranslationResponse = try await request(
             "articles/\(id)/translate", method: "POST", requestSession: translationSession
@@ -137,6 +141,23 @@ struct ReaderAPI: Sendable {
         _ path: String, method: String, query: [URLQueryItem] = [], body: Data? = nil,
         requestSession: URLSession? = nil
     ) async throws -> Response {
+        let data = try await responseData(path, method: method, query: query, body: body,
+                                          requestSession: requestSession)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        decoder.dateDecodingStrategy = .iso8601
+        do {
+            return try decoder.decode(Response.self, from: data)
+        } catch {
+            logger.error("Could not decode API response.")
+            throw ReaderError.malformedResponse
+        }
+    }
+
+    private func responseData(
+        _ path: String, method: String, query: [URLQueryItem] = [], body: Data? = nil,
+        requestSession: URLSession? = nil
+    ) async throws -> Data {
         let endpoint = baseURL.appending(path: "api/v1").appending(path: path)
         guard var components = URLComponents(url: endpoint, resolvingAgainstBaseURL: false) else {
             throw ReaderError.malformedResponse
@@ -168,19 +189,11 @@ struct ReaderAPI: Sendable {
         guard let response = response as? HTTPURLResponse else {
             throw ReaderError.malformedResponse
         }
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
-        decoder.dateDecodingStrategy = .iso8601
         guard (200..<300).contains(response.statusCode) else {
             logger.warning("API returned HTTP \(response.statusCode)")
-            let payload = try? decoder.decode(Failure.self, from: data)
+            let payload = try? JSONDecoder().decode(Failure.self, from: data)
             throw ReaderError.service(payload?.message ?? "阅读服务暂时不可用，请稍后重试。")
         }
-        do {
-            return try decoder.decode(Response.self, from: data)
-        } catch {
-            logger.error("Could not decode API response.")
-            throw ReaderError.malformedResponse
-        }
+        return data
     }
 }

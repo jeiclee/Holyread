@@ -45,6 +45,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "A763CE96328C5631D32546C0"
+               BuildableName = "HolyreadTests.xctest"
+               BlueprintName = "HolyreadTests"
+               ReferencedContainer = "container:Holyread.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "086C8E00AD71727E5FF9C394"
                BuildableName = "HolyreadUITests.xctest"
                BlueprintName = "HolyreadUITests"

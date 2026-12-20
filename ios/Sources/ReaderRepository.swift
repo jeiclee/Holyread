@@ -12,15 +12,17 @@ actor ReaderRepository {
     private let cacheURL: URL
     private let logger = Logger(subsystem: "com.holyread.reader", category: "Cache")
     private var snapshot: ReaderSnapshot
+    private var subscriptionVersion = 0
+    private var appliedSubscriptionVersion = 0
     private var mutationVersion = 0
     private var articleVersions: [Int: Int] = [:]
 
-    init(baseURL: URL = ReaderAPI.developmentURL) {
-        api = ReaderAPI(baseURL: baseURL)
+    init(baseURL: URL = ReaderAPI.developmentURL, cacheURL: URL? = nil, session: URLSession? = nil) {
+        api = ReaderAPI(baseURL: baseURL, session: session)
         let key = baseURL.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
             ?? "local"
-        let cache = URL.cachesDirectory.appending(path: "Holyread").appending(path: "\(key).json")
-        cacheURL = cache
+        let cache = cacheURL ?? URL.cachesDirectory.appending(path: "Holyread").appending(path: "\(key).json")
+        self.cacheURL = cache
         if let data = try? Data(contentsOf: cache),
            let saved = try? JSONDecoder().decode(ReaderSnapshot.self, from: data) {
             snapshot = saved
@@ -32,13 +34,16 @@ actor ReaderRepository {
     func cachedSubscriptions() -> [Subscription] { snapshot.subscriptions }
 
     func cachedArticles(in stream: ArticleStream) -> [Article] {
-        snapshot.articles.values.filter(stream.includes).sorted(by: stream.isOrderedBefore)
+        visibleArticles(snapshot.articles.values, in: stream).sorted(by: stream.isOrderedBefore)
     }
 
     func cachedDetail(id: Int) -> ArticleDetail? { snapshot.details[id] }
 
     func subscriptions() async throws -> [Subscription] {
+        let requestedAt = nextSubscriptionVersion()
         let result: [FeedResponse] = try await api.get("feeds")
+        guard requestedAt > appliedSubscriptionVersion else { return snapshot.subscriptions }
+        appliedSubscriptionVersion = requestedAt
         snapshot.subscriptions = result.map(\.subscription)
         persist()
         return snapshot.subscriptions
@@ -51,17 +56,29 @@ actor ReaderRepository {
 
     func subscribe(url: String) async throws -> Subscription {
         let result: FeedResponse = try await api.write("feeds", body: ["url": url])
+        appliedSubscriptionVersion = nextSubscriptionVersion()
         remember(result.subscription)
         return result.subscription
+    }
+
+    func unsubscribe(feedID: Int) async throws {
+        try await api.delete("subscriptions/\(feedID)")
+        appliedSubscriptionVersion = nextSubscriptionVersion()
+        snapshot.subscriptions.removeAll { $0.id == feedID }
+        persist()
     }
 
     func refresh(feedID: Int) async throws -> Subscription {
         let result: FeedResponse = try await api.write("feeds/\(feedID)/refresh")
-        remember(result.subscription)
+        if let index = snapshot.subscriptions.firstIndex(where: { $0.id == feedID }) {
+            snapshot.subscriptions[index] = result.subscription
+            persist()
+        }
         return result.subscription
     }
 
     func articles(in stream: ArticleStream, cursor: String? = nil) async throws -> ArticlePage {
+        if stream.requiresSubscription && cursor == nil { _ = try await subscriptions() }
         var query = [URLQueryItem(name: "stream", value: stream.key)]
         if case .feed(let id) = stream {
             query.append(URLQueryItem(name: "feed_id", value: String(id)))
@@ -73,7 +90,7 @@ actor ReaderRepository {
             remember(response.article, requestedAt: before)
         }
         persist()
-        return ArticlePage(items: articles.filter(stream.includes), nextCursor: result.nextCursor)
+        return ArticlePage(items: visibleArticles(articles, in: stream), nextCursor: result.nextCursor)
     }
 
     func detail(id: Int) async throws -> ArticleDetail {
@@ -106,6 +123,11 @@ actor ReaderRepository {
         return translation
     }
 
+    private func nextSubscriptionVersion() -> Int {
+        subscriptionVersion += 1
+        return subscriptionVersion
+    }
+
     private func remember(_ response: ArticleDetail, requestedAt version: Int) -> ArticleDetail {
         var detail = response
         let id = detail.article.id
@@ -118,6 +140,13 @@ actor ReaderRepository {
         snapshot.details[id] = detail
         persist(keepingDetail: id)
         return detail
+    }
+
+    private func visibleArticles(_ articles: some Sequence<Article>, in stream: ArticleStream) -> [Article] {
+        let subscribedIDs = Set(snapshot.subscriptions.map(\.id))
+        return articles.filter { article in
+            stream.includes(article) && (!stream.requiresSubscription || subscribedIDs.contains(article.feedID))
+        }
     }
 
     private func remember(_ feed: Subscription) {

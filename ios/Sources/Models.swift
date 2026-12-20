@@ -53,6 +53,8 @@ enum ArticleStream: Hashable, Sendable {
     case saved
     case feed(Int)
 
+    var requiresSubscription: Bool { self == .all || self == .unread }
+
     var key: String {
         switch self {
         case .all: "all"

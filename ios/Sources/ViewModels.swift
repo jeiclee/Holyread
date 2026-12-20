@@ -8,13 +8,15 @@ final class SubscriptionsModel {
     private(set) var subscriptions: [Subscription] = []
     private(set) var loading = false
     private(set) var error: String?
+    private(set) var isUnsubscribing = false
+    private(set) var unsubscribeFailure: (feedID: Int, message: String)?
 
     init(repository: ReaderRepository) {
         self.repository = repository
     }
 
     func load() async {
-        guard !loading else { return }
+        guard !loading && !isUnsubscribing else { return }
         loading = true
         error = nil
         defer { loading = false }
@@ -31,6 +33,20 @@ final class SubscriptionsModel {
         subscriptions.removeAll { $0.id == feed.id }
         subscriptions.append(feed)
         subscriptions.sort { $0.title.localizedCompare($1.title) == .orderedAscending }
+    }
+
+    func unsubscribe(feedID: Int) async {
+        guard !loading && !isUnsubscribing else { return }
+        isUnsubscribing = true
+        unsubscribeFailure = nil
+        defer { isUnsubscribing = false }
+        do {
+            try await repository.unsubscribe(feedID: feedID)
+            subscriptions = await repository.cachedSubscriptions()
+        } catch is CancellationError {
+        } catch {
+            unsubscribeFailure = (feedID, "未能确认取消订阅。\(error.localizedDescription)")
+        }
     }
 }
 
@@ -85,6 +101,7 @@ final class ArticleListModel {
     private(set) var loading = false
     private(set) var loadingMore = false
     private(set) var cursor: String?
+    private(set) var isShowingCachedArticles = false
 
     init(stream: ArticleStream, feed: Subscription?, repository: ReaderRepository) {
         self.stream = stream
@@ -95,12 +112,15 @@ final class ArticleListModel {
     func load(refreshFeed: Bool = false) async {
         guard !loading && !loadingMore else { return }
         loading = true
+        isShowingCachedArticles = true
         error = nil
         pagingError = nil
         cursor = nil
         articles.removeAll { !stream.includes($0) }
         defer { loading = false }
-        if articles.isEmpty { articles = await repository.cachedArticles(in: stream) }
+        if stream.requiresSubscription || articles.isEmpty {
+            articles = await repository.cachedArticles(in: stream)
+        }
         do {
             if refreshFeed, case .feed(let id) = stream {
                 feed = try await repository.refresh(feedID: id)
@@ -110,8 +130,12 @@ final class ArticleListModel {
             let page = try await repository.articles(in: stream)
             articles = page.items
             cursor = page.nextCursor
+            isShowingCachedArticles = false
         } catch is CancellationError {
         } catch {
+            if stream.requiresSubscription {
+                articles = await repository.cachedArticles(in: stream)
+            }
             self.error = error.localizedDescription
         }
     }

@@ -15,6 +15,10 @@ struct ArticleListView: View {
                 LoadFailure(message: error, hasCache: !model.articles.isEmpty) {
                     await model.load(refreshFeed: true)
                 }
+            } else if model.isShowingCachedArticles && !model.articles.isEmpty {
+                Text("正在显示上次读取的内容")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
             if let feed = model.feed {
                 Text("更新于 \(feed.fetchedAt, format: .dateTime.month().day().hour().minute())")

@@ -10,6 +10,8 @@ struct SubscriptionsView: View {
     @State private var model: SubscriptionsModel
     @State private var path: [Destination] = []
     @State private var showingAdd = false
+    @State private var confirmingUnsubscribe = false
+    @State private var feedToUnsubscribe: Subscription?
 
     init(repository: ReaderRepository) {
         self.repository = repository
@@ -33,6 +35,13 @@ struct SubscriptionsView: View {
                 }
 
                 Section("订阅源") {
+                    if model.isUnsubscribing {
+                        ProgressView("正在取消订阅…")
+                    } else if let failure = model.unsubscribeFailure {
+                        LoadFailure(message: failure.message, hasCache: !model.subscriptions.isEmpty) {
+                            await model.unsubscribe(feedID: failure.feedID)
+                        }
+                    }
                     if let error = model.error {
                         LoadFailure(message: error, hasCache: !model.subscriptions.isEmpty) {
                             await model.load()
@@ -68,9 +77,18 @@ struct SubscriptionsView: View {
                             .padding(.vertical, 4)
                         }
                         .accessibilityIdentifier("subscription-\(feed.id)")
+                        .swipeActions(allowsFullSwipe: false) {
+                            Button("取消订阅", systemImage: "minus.circle") {
+                                feedToUnsubscribe = feed
+                                confirmingUnsubscribe = true
+                            }
+                            .tint(.red)
+                            .disabled(model.loading)
+                        }
                     }
                 }
             }
+            .disabled(model.isUnsubscribing)
             .navigationTitle("知流")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -79,6 +97,7 @@ struct SubscriptionsView: View {
                         Label("添加订阅", systemImage: "plus")
                     }
                     .accessibilityIdentifier("add-subscription")
+                    .disabled(model.isUnsubscribing)
                 }
             }
             .navigationDestination(for: Destination.self) { destination in
@@ -95,6 +114,14 @@ struct SubscriptionsView: View {
                     showingAdd = false
                     path.append(.feed(subscription))
                 }
+            }
+            .alert("取消订阅？", isPresented: $confirmingUnsubscribe, presenting: feedToUnsubscribe) { feed in
+                Button("取消订阅", role: .destructive) {
+                    Task { await model.unsubscribe(feedID: feed.id) }
+                }
+                Button("保留订阅", role: .cancel) {}
+            } message: { feed in
+                Text("取消订阅「\(feed.title)」，已收藏的文章仍可阅读。")
             }
             .task { await model.load() }
         }
